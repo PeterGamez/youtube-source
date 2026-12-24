@@ -11,6 +11,7 @@ import dev.lavalink.youtube.YoutubeAudioSourceManager;
 import dev.lavalink.youtube.YoutubeSourceOptions;
 import dev.lavalink.youtube.clients.ClientOptions;
 import dev.lavalink.youtube.clients.skeleton.Client;
+import dev.lavalink.youtube.oauth.OauthClient;
 import lavalink.server.config.RateLimitConfig;
 import lavalink.server.config.ServerConfig;
 import org.slf4j.Logger;
@@ -202,12 +203,26 @@ public class YoutubePluginLoader implements AudioPlayerManagerConfiguration {
             source.setPlaylistPageCount(playlistLoadLimit);
         }
 
+        // TODO: This needs an 'Initialization' entry point so that Lavalink users can generate refresh tokens!
+        // TODO: Check config layout.
+        // TODO: Check rest routes serialize OauthToken properly.
+
         if (youtubeConfig != null && youtubeConfig.getOauth() != null) {
             YoutubeOauthConfig oauthConfig = youtubeConfig.getOauth();
 
             if (oauthConfig.getEnabled()) {
-                log.debug("Configuring youtube oauth integration with token: \"{}\" skipInitialization: {}", oauthConfig.getRefreshToken(), oauthConfig.getSkipInitialization());
-                source.useOauth2(oauthConfig.getRefreshToken(), oauthConfig.getSkipInitialization());
+                YoutubeOauthClientsConfig tvConfig = oauthConfig.getTv();
+                YoutubeOauthClientsConfig vrConfig = oauthConfig.getVr();
+
+                if (tvConfig != null) {
+                    log.debug("Configuring 'TV' OAuth integration with token: \"{}\"", tvConfig.getRefreshToken());
+                    source.useOauth2(OauthClient.TV, tvConfig.getRefreshToken());
+                }
+
+                if (vrConfig != null) {
+                    log.debug("Configuring 'VR' OAuth integration with token: \"{}\"", vrConfig.getRefreshToken());
+                    source.useOauth2(OauthClient.VR, vrConfig.getRefreshToken());
+                }
             }
         }
 

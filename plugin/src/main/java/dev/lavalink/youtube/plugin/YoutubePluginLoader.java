@@ -12,6 +12,7 @@ import dev.lavalink.youtube.YoutubeSourceOptions;
 import dev.lavalink.youtube.clients.ClientOptions;
 import dev.lavalink.youtube.clients.skeleton.Client;
 import dev.lavalink.youtube.oauth.OauthClient;
+import dev.lavalink.youtube.oauth.YoutubeOauth2Handler;
 import lavalink.server.config.RateLimitConfig;
 import lavalink.server.config.ServerConfig;
 import org.slf4j.Logger;
@@ -203,25 +204,37 @@ public class YoutubePluginLoader implements AudioPlayerManagerConfiguration {
             source.setPlaylistPageCount(playlistLoadLimit);
         }
 
-        // TODO: This needs an 'Initialization' entry point so that Lavalink users can generate refresh tokens!
         // TODO: Check config layout.
         // TODO: Check rest routes serialize OauthToken properly.
 
         if (youtubeConfig != null && youtubeConfig.getOauth() != null) {
             YoutubeOauthConfig oauthConfig = youtubeConfig.getOauth();
 
-            if (oauthConfig.getEnabled()) {
-                YoutubeOauthClientsConfig tvConfig = oauthConfig.getTv();
-                YoutubeOauthClientsConfig vrConfig = oauthConfig.getVr();
+            if (oauthConfig != null) {
+                YoutubeOauth2Handler oauth2Handler = source.getOauth2Handler();
+                OauthClient initialize = oauthConfig.getInitialize();
+                int maxConsecutiveRefreshFailCount = oauthConfig.getMaxConsecutiveRefreshFailCount();
+                List<String> tvConfig = oauthConfig.getTv();
+                List<String> vrConfig = oauthConfig.getVr();
 
-                if (tvConfig != null) {
-                    log.debug("Configuring 'TV' OAuth integration with token: \"{}\"", tvConfig.getRefreshToken());
-                    source.useOauth2(OauthClient.TV, tvConfig.getRefreshToken());
-                }
+                if (initialize != null) {
+                    log.info("Initializing OAuth flow using client \"{}\". Once the flow is complete and you have a refresh token, move it to your config, unset 'initialize' and reboot for your tokens to be used.", initialize.name());
+                    oauth2Handler.initialize(initialize);
+                } else {
+                    if (maxConsecutiveRefreshFailCount >= -1) {
+                        log.info("Setting OAuth max consecutive refresh fail count to \"{}\"", maxConsecutiveRefreshFailCount);
+                        oauth2Handler.setMaximumConsecutiveRefreshFails(maxConsecutiveRefreshFailCount);
+                    }
 
-                if (vrConfig != null) {
-                    log.debug("Configuring 'VR' OAuth integration with token: \"{}\"", vrConfig.getRefreshToken());
-                    source.useOauth2(OauthClient.VR, vrConfig.getRefreshToken());
+                    oauth2Handler.setRandomTokens(oauthConfig.getRandomRotation());
+
+                    if (tvConfig != null) {
+                        loadOauthTokens(source, OauthClient.TV, tvConfig);
+                    }
+
+                    if (vrConfig != null) {
+                        loadOauthTokens(source, OauthClient.VR, vrConfig);
+                    }
                 }
             }
         }
@@ -231,4 +244,11 @@ public class YoutubePluginLoader implements AudioPlayerManagerConfiguration {
         return audioPlayerManager;
     }
 
+    private void loadOauthTokens(YoutubeAudioSourceManager source, OauthClient client, List<String> tokens) {
+        log.info("Attempting to load {} OAuth tokens for client \"{}\"", tokens.size(), client.name());
+
+        for (String token : tokens) {
+            source.useOauth2(client, token);
+        }
+    }
 }

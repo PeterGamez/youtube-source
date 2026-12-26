@@ -101,25 +101,12 @@ YoutubeAudioSourceManager youtube = new YoutubeAudioSourceManager(/*allowSearch:
 ```
 
 ## plugin
-This module serves as the plugin for use with [Lavalink](https://github.com/lavalink-devs/Lavalink).
+This module serves as the plugin for use with [Lavalink v4 and newer](https://github.com/lavalink-devs/Lavalink).
 
 To use this plugin with Lavalink, you must declare the dependency.
 
 <details>
-<summary>Using with Lavalink v3:</summary>
-
-```yaml
-lavalink:
-  plugins:
-    # Replace VERSION with the current version as shown by the Releases tab or a long commit hash for snapshots.
-    - dependency: "dev.lavalink.youtube:youtube-plugin:VERSION"
-      repository: "https://maven.lavalink.dev/releases" # use https://maven.lavalink.dev/snapshots if you want to use a snapshot version.
-```
-
-</details>
-
-<details>
-<summary>Using with Lavalink v4:</summary>
+<summary>Using with Lavalink (v4 and newer):</summary>
 
 ```yaml
 lavalink:
@@ -192,7 +179,7 @@ Currently, the following clients are available for use:
 | `WEBEMBEDDED`     | Yes          | Pot       | Limited                 | Yes + Livestream | Video                         |                                                      |
 | `ANDROID`         | Yes          | No        | No                      | Yes + Livestream | Video, Search, Playlist, Mix  | Heavily restricted, frequently dysfunctional         |
 | `ANDROID_MUSIC`   | Yes          | No        | No                      | Yes              | Video, Search, Mix            |                                                      |
-| `ANDROID_VR`      | Yes          | OAuth     | No                      | Yes + Livestream | Video, Search, Playlist, Mix  | Uses its own refresh token (see below)               |
+| `ANDROID_VR`      | Yes          | OAuth     | With OAuth              | Yes + Livestream | Video, Search, Playlist, Mix  | Uses its own refresh token (see below)               |
 | `IOS`             | No           | No        | No                      | Yes + Livestream | Video, Search, Playlist, Mix  |                                                      |
 | `TV`              | Yes          | Yes       | With OAuth              | Yes + Livestream | Video                         | Prefers sign-in                                      |
 | `TVHTML5_SIMPLY`  | Yes          | Pot       | No                      | Yes + Livestream | Video, Search, Mix            |                                                      |
@@ -398,10 +385,11 @@ Same as above, but returns the Android VR refresh token.
 
 Query parameters:
 
-| Key          | Value Type | Required | Notes                                                                                                                                                                       |
-|--------------|------------|----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| itag         | integer    | No       | The [itag](https://gist.github.com/AgentOak/34d47c65b1d28829bb17c24c04a0096f) of the desired format. If unspecified, youtube-source's default format selector will be used. |
-| withClient   | string     | No       | The identifier of the client to use for streaming. Uses all clients if unspecified.                                                                                         |
+| Key          | Value Type | Required | Notes                                                                                                                                                                                                                           |
+|--------------|------------|----------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| itag         | integer    | No       | The [itag](https://gist.github.com/AgentOak/34d47c65b1d28829bb17c24c04a0096f) of the desired format. If unspecified, youtube-source's default format selector will be used.                                                     |
+| withClient   | string     | No       | The identifier of the client to use for streaming. Uses all clients if unspecified.                                                                                                                                             |
+| withMetadata | boolean    | No       | Whether to set a [Content-Disposition header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Disposition) with the file name. If metadata cannot be retrieved, the file name will be the video ID. |
 
 Response:
 
@@ -434,6 +422,12 @@ Example response:
 ### `GET` `/youtube/oauth/vr/{refreshToken}`
 
 Same as above, but for an Android VR refresh token.
+
+### `POST` `/youtube/visitor-data`
+
+Forcefully refreshes the source's stored Visitor ID used for Innertube requests.
+
+Only use this endpoint if you know what you're doing, and it's necessary.
 
 
 ## Migration from Lavaplayer's built-in YouTube source

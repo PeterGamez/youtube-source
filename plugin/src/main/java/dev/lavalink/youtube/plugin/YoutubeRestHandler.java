@@ -4,8 +4,8 @@ import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpInterface;
 import com.sedmelluq.discord.lavaplayer.track.AudioItem;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
-import dev.lavalink.youtube.CannotBeLoaded;
-import dev.lavalink.youtube.ClientInformation;
+import dev.lavalink.youtube.exceptions.CannotBeLoaded;
+import dev.lavalink.youtube.exceptions.ClientInformation;
 import dev.lavalink.youtube.YoutubeAudioSourceManager;
 import dev.lavalink.youtube.clients.skeleton.Client;
 import dev.lavalink.youtube.oauth.OauthClient;
@@ -272,5 +272,12 @@ public class YoutubeRestHandler {
             source.useOauth2(OauthClient.VR, refreshToken);
             log.debug("Updated YouTube Android VR OAuth2 refresh token to \"{}\"", refreshToken);
         }
+    }
+
+    @PostMapping("/youtube/visitor-data")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateYoutubeVisitorData() throws IOException {
+        YoutubeAudioSourceManager source = getYoutubeSource();
+        source.updateVisitorId();
     }
 }

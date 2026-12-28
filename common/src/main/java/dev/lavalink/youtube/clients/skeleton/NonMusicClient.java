@@ -18,7 +18,7 @@ import dev.lavalink.youtube.parsing.Metadata;
 import dev.lavalink.youtube.track.TemporalInfo;
 import dev.lavalink.youtube.utils.JsonTools;
 import dev.lavalink.youtube.utils.StringTools;
-import org.apache.http.HttpResponse;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
@@ -52,6 +52,8 @@ public abstract class NonMusicClient implements Client {
     protected static String WEB_PLAYER_PARAMS = "2AMB";
     protected static String MOBILE_PLAYER_PARAMS = "CgIIAdgDAQ%3D%3D";
     protected static final String DEFAULT_EMBED_URL = "https://google.com";
+    private static final Pattern ENCRYPTED_HOST_FLAGS_PATTERN = Pattern.compile("\"encryptedHostFlags\":\"([^\"]+)\"");
+    private static final int EMBED_REQUEST_TIMEOUT_MS = 10_000;
 
     protected int playlistPageCount = 6;
 
@@ -128,7 +130,7 @@ public abstract class NonMusicClient implements Client {
                 .withThirdPartyEmbedUrl(DEFAULT_EMBED_URL);
 
             // For embedded clients, fetch and include encryptedHostFlags to avoid playback restrictions.
-            String encryptedHostFlags = fetchEncryptedHostFlags(videoId, config.getVisitorData());
+            String encryptedHostFlags = fetchEncryptedHostFlags(httpInterface, videoId, config.getVisitorData());
             if (encryptedHostFlags != null) {
                 config.withEncryptedHostFlags(encryptedHostFlags);
             }
@@ -218,35 +220,65 @@ public abstract class NonMusicClient implements Client {
      * @return The encryptedHostFlags value, or null if not found.
      */
     @Nullable
-    protected String fetchEncryptedHostFlags(@NotNull String videoId, @Nullable String visitorData) {
+    protected String fetchEncryptedHostFlags(@NotNull HttpInterface httpInterface,
+                                             @NotNull String videoId,
+                                             @Nullable String visitorData) {
         // ?html5=1 query parameter explicitly tells yt to provide the full HTML5 embedded player
         // to avoid lightweight AMP embed variants in some cases like poor connection or similar.
-        String embedUrl = "https://www.youtube.com/embed/" + videoId + "?html5=1";
+        HttpGet request = buildEncryptedHostFlagsRequest(videoId, visitorData);
 
-        try (CloseableHttpClient httpClient = HttpClients.createDefault()) {
-            HttpGet request = new HttpGet(embedUrl);
-            request.setHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-            // The embed URL sent in the player request must have the same origin as this referer
-            request.setHeader("Referer", DEFAULT_EMBED_URL);
-
-            if (visitorData != null) {
-                request.setHeader("X-Goog-Visitor-Id", visitorData);
-            }
-
-            HttpResponse response = httpClient.execute(request);
-            String html = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
-
-            Pattern pattern = Pattern.compile("\"encryptedHostFlags\":\"([^\"]+)\"");
-            Matcher matcher = pattern.matcher(html);
-
-            if (matcher.find()) {
-                return matcher.group(1);
-            }
+        try (CloseableHttpResponse response = httpInterface.execute(request)) {
+            return extractEncryptedHostFlags(response);
         } catch (IOException e) {
             log.debug("Failed to fetch encryptedHostFlags for video {}", videoId, e);
         }
 
         return null;
+    }
+
+    @Nullable
+    protected String fetchEncryptedHostFlags(@NotNull String videoId, @Nullable String visitorData) {
+        RequestConfig requestConfig = RequestConfig.custom()
+            .setConnectTimeout(EMBED_REQUEST_TIMEOUT_MS)
+            .setSocketTimeout(EMBED_REQUEST_TIMEOUT_MS)
+            .build();
+        HttpGet request = buildEncryptedHostFlagsRequest(videoId, visitorData);
+        request.setConfig(requestConfig);
+
+        try (CloseableHttpClient httpClient = HttpClients.createDefault();
+             CloseableHttpResponse response = httpClient.execute(request)) {
+            return extractEncryptedHostFlags(response);
+        } catch (IOException e) {
+            log.debug("Failed to fetch encryptedHostFlags for video {}", videoId, e);
+        }
+
+        return null;
+    }
+
+    @NotNull
+    private HttpGet buildEncryptedHostFlagsRequest(@NotNull String videoId, @Nullable String visitorData) {
+        String embedUrl = "https://www.youtube.com/embed/" + videoId + "?html5=1";
+        HttpGet request = new HttpGet(embedUrl);
+        request.setHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        // The embed URL sent in the player request must have the same origin as this referer
+        request.setHeader("Referer", DEFAULT_EMBED_URL);
+
+        if (visitorData != null) {
+            request.setHeader("X-Goog-Visitor-Id", visitorData);
+        }
+
+        return request;
+    }
+
+    @Nullable
+    private String extractEncryptedHostFlags(@NotNull CloseableHttpResponse response) throws IOException {
+        if (response.getEntity() == null) {
+            return null;
+        }
+
+        String html = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+        Matcher matcher = ENCRYPTED_HOST_FLAGS_PATTERN.matcher(html);
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     @NotNull

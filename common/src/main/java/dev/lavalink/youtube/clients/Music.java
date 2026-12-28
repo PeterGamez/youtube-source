@@ -16,7 +16,6 @@ public class Music extends MusicClient {
         .withClientField("clientVersion", "1.20240724.00.00");
 
     protected ClientOptions options;
-    private volatile String poToken;
     public Music() {
         this(ClientOptions.DEFAULT);
     }
@@ -29,6 +28,7 @@ public class Music extends MusicClient {
     @NotNull
     public ClientConfig getBaseClientConfig(@NotNull HttpInterface httpInterface) {
         ClientConfig config = BASE_CONFIG.copy();
+        String poToken = getPoToken(httpInterface);
         if (poToken != null) {
             config.putOnceAndJoin(config.getRoot(), "serviceIntegrityDimensions").put("poToken", poToken);
         }
@@ -45,13 +45,11 @@ public class Music extends MusicClient {
                                 @NotNull HttpInterface httpInterface,
                                 @NotNull String videoId) throws IOException {
         RemotePoToken.Result result = source.generatePoToken(httpInterface, videoId);
-        poToken = result == null ? null : result.getPoToken();
-    }
-
-    @Override
-    @Nullable
-    public String getPoToken() {
-        return poToken;
+        if (result != null) {
+            httpInterface.getContext().setAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE, result.getPoToken());
+        } else {
+            httpInterface.getContext().removeAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE);
+        }
     }
 
     @Override

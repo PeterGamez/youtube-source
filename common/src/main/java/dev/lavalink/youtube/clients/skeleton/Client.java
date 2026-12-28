@@ -44,6 +44,11 @@ public interface Client {
     String SEARCH_PARAMS = "EgIQAfABAQ==";
     String MUSIC_SEARCH_PARAMS = "Eg-KAQwIARAAGAAgACgAMABqChADEAQQCRAFEAo=";
 
+    String PO_TOKEN_CONTEXT_ATTRIBUTE = "yt-client-po-token";
+    String VISITOR_DATA_CONTEXT_ATTRIBUTE = "yt-client-visitor-data";
+    String LR_PO_TOKEN_ID_CONTEXT_ATTRIBUTE = "yt-client-lr-pot-id";
+    String OAUTH_PLAYBACK_CONTEXT_ATTRIBUTE = "yt-client-oauth-playback";
+
     @NotNull
     default PlayabilityStatus getPlayabilityStatus(@NotNull JsonBrowser playabilityStatus,
                                                    boolean throwOnNotOk) throws CannotBeLoaded {
@@ -271,9 +276,16 @@ public interface Client {
         return null;
     }
 
+    @Nullable
+    default String getPoToken(@NotNull HttpInterface httpInterface) {
+        Object token = httpInterface.getContext().getAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE);
+        return token instanceof String ? (String) token : getPoToken();
+    }
+
     default void preparePlayback(@NotNull YoutubeAudioSourceManager source,
                                  @NotNull HttpInterface httpInterface,
                                  @NotNull String videoId) throws IOException {
+        httpInterface.getContext().removeAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE);
     }
 
     void setPlaylistPageCount(int count);

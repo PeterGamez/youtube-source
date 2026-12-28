@@ -187,6 +187,9 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
     }
 
     if (format.isSabr()) {
+      if (trackInfo.isStream) {
+        throw new FriendlyException("SABR livestreams are not supported", Severity.COMMON, null);
+      }
       processSabr(localExecutor, httpInterface, client, formats, format);
       return;
     }

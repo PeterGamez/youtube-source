@@ -20,8 +20,6 @@ public class WebEmbedded extends Web {
         .withUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
         .withUserField("lockedSafetyMode", false);
 
-    protected volatile String visitorData;
-
     public WebEmbedded() {
         super(ClientOptions.DEFAULT);
     }
@@ -39,13 +37,18 @@ public class WebEmbedded extends Web {
     public void preparePlayback(@NotNull YoutubeAudioSourceManager source,
                                 @NotNull HttpInterface httpInterface,
                                 @NotNull String videoId) throws java.io.IOException {
-        visitorData = source.getVisitorData();
+        String visitorData = source.getVisitorData();
         RemotePoToken.Result result = visitorData == null ? null : source.generatePoToken(httpInterface, visitorData);
         if (result == null) {
-            poToken = null;
+            httpInterface.getContext().removeAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE);
         } else {
-            poToken = result.getPoToken();
+            httpInterface.getContext().setAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE, result.getPoToken());
             visitorData = result.getContentBinding();
+        }
+        if (visitorData != null) {
+            httpInterface.getContext().setAttribute(VISITOR_DATA_CONTEXT_ATTRIBUTE, visitorData);
+        } else {
+            httpInterface.getContext().removeAttribute(VISITOR_DATA_CONTEXT_ATTRIBUTE);
         }
     }
 
@@ -53,9 +56,11 @@ public class WebEmbedded extends Web {
     @NotNull
     public ClientConfig getBaseClientConfig(@NotNull HttpInterface httpInterface) {
         ClientConfig config = BASE_CONFIG.copy();
-        if (visitorData != null) {
-            config.withVisitorData(visitorData);
+        Object visitorData = httpInterface.getContext().getAttribute(VISITOR_DATA_CONTEXT_ATTRIBUTE);
+        if (visitorData instanceof String) {
+            config.withVisitorData((String) visitorData);
         }
+        String poToken = getPoToken(httpInterface);
         if (poToken != null) {
             config.putOnceAndJoin(config.getRoot(), "serviceIntegrityDimensions").put("poToken", poToken);
         }

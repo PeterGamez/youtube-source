@@ -23,7 +23,6 @@ public class MWeb extends StreamingNonMusicClient {
         .withUserAgent("Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)");
 
     protected ClientOptions options;
-    private volatile String poToken;
 
     public MWeb() {
         this(ClientOptions.DEFAULT);
@@ -47,6 +46,7 @@ public class MWeb extends StreamingNonMusicClient {
     @NotNull
     public ClientConfig getBaseClientConfig(@NotNull HttpInterface httpInterface) {
         ClientConfig config = BASE_CONFIG.copy();
+        String poToken = getPoToken(httpInterface);
         if (poToken != null) {
             config.putOnceAndJoin(config.getRoot(), "serviceIntegrityDimensions").put("poToken", poToken);
         }
@@ -58,13 +58,11 @@ public class MWeb extends StreamingNonMusicClient {
                                 @NotNull HttpInterface httpInterface,
                                 @NotNull String videoId) throws IOException {
         RemotePoToken.Result result = source.generatePoToken(httpInterface, videoId);
-        poToken = result == null ? null : result.getPoToken();
-    }
-
-    @Override
-    @Nullable
-    public String getPoToken() {
-        return poToken;
+        if (result != null) {
+            httpInterface.getContext().setAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE, result.getPoToken());
+        } else {
+            httpInterface.getContext().removeAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE);
+        }
     }
 
 

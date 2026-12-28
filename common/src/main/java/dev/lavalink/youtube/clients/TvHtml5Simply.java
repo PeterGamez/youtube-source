@@ -25,8 +25,6 @@ public class TvHtml5Simply extends StreamingNonMusicClient {
             .withRootField("attestationRequest", new HashMap<String, Object>() {{ put("omitBotguardData", true); }});
 
     protected ClientOptions options;
-    private volatile String poToken;
-    private volatile String visitorData;
 
     public TvHtml5Simply() {
         this(ClientOptions.DEFAULT);
@@ -40,9 +38,11 @@ public class TvHtml5Simply extends StreamingNonMusicClient {
     @NotNull
     protected ClientConfig getBaseClientConfig(@NotNull HttpInterface httpInterface) {
         ClientConfig config = BASE_CONFIG.copy();
-        if (visitorData != null) {
-            config.withVisitorData(visitorData);
+        Object visitorData = httpInterface.getContext().getAttribute(VISITOR_DATA_CONTEXT_ATTRIBUTE);
+        if (visitorData instanceof String) {
+            config.withVisitorData((String) visitorData);
         }
+        String poToken = getPoToken(httpInterface);
         if (poToken != null) {
             Map<String, Object> serviceIntegrityDimensions = config.putOnceAndJoin(
                 config.getRoot(), "serviceIntegrityDimensions");
@@ -54,19 +54,19 @@ public class TvHtml5Simply extends StreamingNonMusicClient {
     @Override
     public void preparePlayback(@NotNull YoutubeAudioSourceManager source, @NotNull HttpInterface httpInterface,
                                 @NotNull String videoId) throws java.io.IOException {
-        visitorData = source.getVisitorData();
+        String visitorData = source.getVisitorData();
         RemotePoToken.Result result = visitorData == null ? null : source.generatePoToken(httpInterface, visitorData);
         if (result == null) {
-            poToken = null;
+            httpInterface.getContext().removeAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE);
         } else {
-            poToken = result.getPoToken();
+            httpInterface.getContext().setAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE, result.getPoToken());
             visitorData = result.getContentBinding();
         }
-    }
-
-    @Override
-    public String getPoToken() {
-        return poToken;
+        if (visitorData != null) {
+            httpInterface.getContext().setAttribute(VISITOR_DATA_CONTEXT_ATTRIBUTE, visitorData);
+        } else {
+            httpInterface.getContext().removeAttribute(VISITOR_DATA_CONTEXT_ATTRIBUTE);
+        }
     }
 
     @Override

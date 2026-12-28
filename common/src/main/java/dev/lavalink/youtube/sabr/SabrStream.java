@@ -49,6 +49,8 @@ public class SabrStream extends SeekableInputStream {
     private static final int ENABLED_TRACK_TYPES_AUDIO_ONLY = 1;
     // A hard cap to guard against pathological request loops that never make progress.
     private static final int MAX_REQUESTS = 10000;
+    // shortcut: in-memory buffer cap; upgrade to sliding-window SABR streaming when upstream supports it
+    static final long MAX_BUFFER_BYTES = 128L * 1024L * 1024L;
 
     private final HttpInterface httpInterface;
     private final byte[] ustreamerConfig;
@@ -169,7 +171,10 @@ public class SabrStream extends SeekableInputStream {
 
     @Override
     public void close() {
-        // Nothing to release; the HTTP interface lifecycle is owned by the caller.
+        buffer.clear();
+        partialSegmentQueue.clear();
+        lastMediaHeaders.clear();
+        downloadedSegments.clear();
     }
     //</editor-fold>
 
@@ -488,6 +493,9 @@ public class SabrStream extends SeekableInputStream {
 
     private void handleMediaHeader(@NotNull byte[] data) {
         MediaHeader header = MediaHeader.parse(new ProtoReader(data));
+        if (header.itag != 0 && header.itag != audioFormatId.itag) {
+            return;
+        }
         int segmentNumber = header.segmentNumber();
 
         if (downloadedSegments.contains(segmentNumber)) {
@@ -531,6 +539,10 @@ public class SabrStream extends SeekableInputStream {
             log.warn("SABR segment {} content length mismatch (expected {}, got {}); discarding",
                 segment.segmentNumber, segment.header.contentLength, segmentBytes.length);
             return;
+        }
+
+        if (buffer.length() + segmentBytes.length > MAX_BUFFER_BYTES) {
+            throw new SabrFatalException("SABR stream exceeded maximum in-memory buffer limit (" + MAX_BUFFER_BYTES + " bytes)");
         }
 
         buffer.append(segmentBytes);
@@ -704,9 +716,11 @@ public class SabrStream extends SeekableInputStream {
      * A growable byte buffer composed of discrete chunks, supporting random-access reads. Avoids the
      * repeated full-array reallocation of a single backing array as the stream grows.
      */
-    private static class ChunkedByteBuffer {
+    static class ChunkedByteBuffer {
         private final List<byte[]> chunks = new ArrayList<>();
         private long length;
+        private int cachedChunkIndex;
+        private long cachedChunkStartPos;
 
         void append(@NotNull byte[] chunk) {
             if (chunk.length == 0) {
@@ -717,40 +731,56 @@ public class SabrStream extends SeekableInputStream {
             length += chunk.length;
         }
 
+        void clear() {
+            chunks.clear();
+            length = 0;
+            cachedChunkIndex = 0;
+            cachedChunkStartPos = 0;
+        }
+
         long length() {
             return length;
         }
 
-        byte get(long position) {
-            long remaining = position;
-            for (byte[] chunk : chunks) {
-                if (remaining < chunk.length) {
-                    return chunk[(int) remaining];
+        private int seekToChunk(long position) {
+            int index = position >= cachedChunkStartPos ? cachedChunkIndex : 0;
+            long start = position >= cachedChunkStartPos ? cachedChunkStartPos : 0;
+
+            while (index < chunks.size()) {
+                int chunkLength = chunks.get(index).length;
+                if (position < start + chunkLength) {
+                    cachedChunkIndex = index;
+                    cachedChunkStartPos = start;
+                    return index;
                 }
-                remaining -= chunk.length;
+                start += chunkLength;
+                index++;
             }
+
             throw new IndexOutOfBoundsException("Position " + position + " out of bounds (length " + length + ")");
         }
 
+        byte get(long position) {
+            int index = seekToChunk(position);
+            return chunks.get(index)[(int) (position - cachedChunkStartPos)];
+        }
+
         void copyTo(long position, @NotNull byte[] dest, int destOffset, int count) {
-            long remaining = position;
+            int index = seekToChunk(position);
+            int chunkOffset = (int) (position - cachedChunkStartPos);
             int written = 0;
 
-            for (byte[] chunk : chunks) {
-                if (written >= count) {
-                    break;
-                }
-
-                if (remaining >= chunk.length) {
-                    remaining -= chunk.length;
-                    continue;
-                }
-
-                int chunkOffset = (int) remaining;
+            while (written < count && index < chunks.size()) {
+                byte[] chunk = chunks.get(index);
                 int toCopy = Math.min(count - written, chunk.length - chunkOffset);
                 System.arraycopy(chunk, chunkOffset, dest, destOffset + written, toCopy);
                 written += toCopy;
-                remaining = 0;
+                if (written < count) {
+                    cachedChunkStartPos += chunk.length;
+                    index++;
+                    cachedChunkIndex = index;
+                    chunkOffset = 0;
+                }
             }
         }
     }

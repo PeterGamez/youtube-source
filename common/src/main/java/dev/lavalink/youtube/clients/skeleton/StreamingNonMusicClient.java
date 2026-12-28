@@ -73,7 +73,7 @@ public abstract class StreamingNonMusicClient extends NonMusicClient {
         boolean sabrFieldsAvailable = !DataFormatTools.isNullOrEmpty(serverAbrStreamingUrl)
             && !DataFormatTools.isNullOrEmpty(ustreamerConfig);
         boolean sabrAvailable = supportsSabrPlayback() && sabrFieldsAvailable;
-        boolean preferSabr = sabrAvailable && preferSabrPlayback();
+        boolean preferSabr = sabrAvailable && preferSabrPlayback(httpInterface);
 
         List<StreamFormat> formats = new ArrayList<>();
         boolean anyFailures = false;
@@ -112,11 +112,15 @@ public abstract class StreamingNonMusicClient extends NonMusicClient {
             log.warn("Loading formats either failed to load or were skipped due to missing fields, json: {}", streamingData.format());
         }
 
-        return new TrackFormats(formats, playerScript.url, serverAbrStreamingUrl, ustreamerConfig, getPoToken());
+        return new TrackFormats(formats, playerScript.url, serverAbrStreamingUrl, ustreamerConfig, getPoToken(httpInterface));
     }
 
     protected boolean preferSabrPlayback() {
         return true;
+    }
+
+    protected boolean preferSabrPlayback(@NotNull HttpInterface httpInterface) {
+        return preferSabrPlayback();
     }
 
     protected boolean extractFormat(JsonBrowser formatJson,

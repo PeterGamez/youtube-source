@@ -136,6 +136,11 @@ public class YoutubeRestHandler {
                 continue;
             }
 
+            if (selectedFormat.isSabr()) {
+                log.debug("REST streaming does not support SABR format {} for {}, trying next client", selectedFormat.getItag(), videoId);
+                continue;
+            }
+
             log.debug("Selected format {} for {}", selectedFormat.getItag(), videoId);
 
             URI transformed = selectedFormat.getUrl();

@@ -39,7 +39,6 @@ public class Web extends StreamingNonMusicClient {
     protected volatile long lastConfigUpdate = -1;
 
     protected ClientOptions options;
-    protected volatile String poToken;
 
     public Web() {
         this(ClientOptions.DEFAULT);
@@ -118,6 +117,7 @@ public class Web extends StreamingNonMusicClient {
         }
 
         ClientConfig config = BASE_CONFIG.copy();
+        String poToken = getPoToken(httpInterface);
         if (poToken != null) {
             config.putOnceAndJoin(config.getRoot(), "serviceIntegrityDimensions").put("poToken", poToken);
         }
@@ -133,7 +133,11 @@ public class Web extends StreamingNonMusicClient {
     public void preparePlayback(@NotNull YoutubeAudioSourceManager source, @NotNull HttpInterface httpInterface,
                                 @NotNull String videoId) throws IOException {
         RemotePoToken.Result result = source.generatePoToken(httpInterface, videoId);
-        poToken = result == null ? null : result.getPoToken();
+        if (result != null) {
+            httpInterface.getContext().setAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE, result.getPoToken());
+        } else {
+            httpInterface.getContext().removeAttribute(PO_TOKEN_CONTEXT_ATTRIBUTE);
+        }
     }
 
     @Override
@@ -307,12 +311,6 @@ public class Web extends StreamingNonMusicClient {
     @NotNull
     public String getPlayerParams() {
         return WEB_PLAYER_PARAMS;
-    }
-
-    @Override
-    @Nullable
-    public String getPoToken() {
-        return poToken;
     }
 
     @Override

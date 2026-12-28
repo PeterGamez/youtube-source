@@ -223,6 +223,15 @@ public class SabrStream extends SeekableInputStream {
             } catch (IOException e) {
                 lastError = e;
                 log.debug("SABR request attempt {} failed: {}", attempt + 1, e.getMessage());
+
+                if (attempt < MAX_REQUEST_RETRIES) {
+                    try {
+                        Thread.sleep(250L * (attempt + 1));
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("SABR request interrupted", ie);
+                    }
+                }
             }
         }
 
@@ -257,6 +266,9 @@ public class SabrStream extends SeekableInputStream {
             statusCode = response.getStatusLine().getStatusCode();
 
             if (!HttpClientTools.isSuccessWithContent(statusCode)) {
+                if (statusCode >= 400 && statusCode < 500 && statusCode != 429) {
+                    throw new SabrFatalException("Not success status code: " + statusCode);
+                }
                 throw new IOException("Not success status code: " + statusCode);
             }
 

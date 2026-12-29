@@ -171,18 +171,18 @@ plugins:
 ## Available Clients
 Currently, the following clients are available for use:
 
-| Identifier        | Opus Formats | OAuth/Pot | Age-restriction Support | Playback Support | Metadata Support              | Additional Notes                                     |
-|-------------------|--------------|-----------|-------------------------|------------------|-------------------------------|------------------------------------------------------|
-| `MUSIC`           | No           | Pot       | No                      | Yes              | Search                        | YouTube music search support via `ytmsearch:` prefix |
-| `WEB`             | Yes          | Pot       | No                      | Yes + Livestream | Video, Search, Playlist, Mix  |                                                      |
-| `MWEB`            | Yes          | Pot       | Yes                     | Yes + Livestream | Video, Search, Playlist, Mix  |                                                      |
-| `WEBEMBEDDED`     | Yes          | Pot       | Limited                 | Yes + Livestream | Video                         |                                                      |
-| `ANDROID`         | Yes          | No        | No                      | Yes + Livestream | Video, Search, Playlist, Mix  | Heavily restricted, frequently dysfunctional         |
-| `ANDROID_MUSIC`   | Yes          | No        | No                      | Yes              | Video, Search, Mix            |                                                      |
-| `ANDROID_VR`      | Yes          | OAuth     | With OAuth              | Yes + Livestream | Video, Search, Playlist, Mix  | Uses its own refresh token (see below)               |
-| `IOS`             | No           | No        | No                      | Yes + Livestream | Video, Search, Playlist, Mix  |                                                      |
-| `TV`              | Yes          | Yes       | With OAuth              | Yes + Livestream | Video                         | Prefers sign-in                                      |
-| `TVHTML5_SIMPLY`  | Yes          | Pot       | No                      | Yes + Livestream | Video, Search, Mix            |                                                      |
+| Identifier        | Opus Formats | OAuth / PoToken | Age-restriction Support | Playback Support | Metadata Support              | Additional Notes                                     |
+|-------------------|--------------|-----------------|-------------------------|------------------|-------------------------------|------------------------------------------------------|
+| `MUSIC`           | No           | PoToken         | No                      | Yes              | Search                        | YouTube music search support via `ytmsearch:` prefix |
+| `WEB`             | Yes          | PoToken         | No                      | Yes + Livestream | Video, Search, Playlist, Mix  |                                                      |
+| `MWEB`            | Yes          | PoToken         | Yes                     | Yes + Livestream | Video, Search, Playlist, Mix  |                                                      |
+| `WEBEMBEDDED`     | Yes          | PoToken         | Limited                 | Yes + Livestream | Video                         |                                                      |
+| `ANDROID`         | Yes          | No              | No                      | Yes + Livestream | Video, Search, Playlist, Mix  | Heavily restricted, frequently dysfunctional         |
+| `ANDROID_MUSIC`   | Yes          | No              | No                      | Yes              | Video, Search, Mix            |                                                      |
+| `ANDROID_VR`      | Yes          | OAuth           | With OAuth              | Yes + Livestream | Video, Search, Playlist, Mix  | Uses its own refresh token (see below)               |
+| `IOS`             | No           | No              | No                      | Yes + Livestream | Video, Search, Playlist, Mix  |                                                      |
+| `TV`              | Yes          | OAuth, PoToken  | With OAuth              | Yes + Livestream | Video                         | Prefers sign-in                                      |
+| `TVHTML5_SIMPLY`  | Yes          | PoToken         | No                      | Yes + Livestream | Video, Search, Mix            |                                                      |
 
 > [!NOTE]
 > Clients that do not return Opus formats will require transcoding.
